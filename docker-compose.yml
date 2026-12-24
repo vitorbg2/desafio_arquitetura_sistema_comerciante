@@ -1,0 +1,78 @@
+name: fluxo-caixa
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    cpus: 1.0
+    mem_limit: 1g
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    cpus: 1.0
+    mem_limit: 512m
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+  lancamentos:
+    build: ./lancamentos
+    cpus: 0.5
+    mem_limit: 256m
+    environment:
+      PORTA: 3001
+      URL_BANCO: postgres://usuario_lancamentos:senha_lancamentos@postgres:5432/fluxo_caixa
+      URL_RABBITMQ: amqp://guest:guest@rabbitmq:5672
+      INTERVALO_POLLING_OUTBOX_MS: 2000
+      TAMANHO_LOTE_OUTBOX: 100
+      NIVEL_LOG: info
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  consolidado:
+    build: ./consolidado
+    cpus: 0.5
+    mem_limit: 256m
+    environment:
+      PORTA: 3002
+      URL_BANCO: postgres://usuario_consolidado:senha_consolidado@postgres:5432/fluxo_caixa
+      URL_RABBITMQ: amqp://guest:guest@rabbitmq:5672
+      PREFETCH_CONSUMIDOR: 20
+      MAX_TENTATIVAS_CONSUMIDOR: 5
+      NIVEL_LOG: info
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  rabbitmq_data:

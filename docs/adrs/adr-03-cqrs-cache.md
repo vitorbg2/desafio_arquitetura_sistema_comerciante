@@ -1,0 +1,3 @@
+# ADR-03 - CQRS, Projeção Materializada e Cache-Aside
+
+Decidimos separar escrita e leitura com CQRS, mantendo uma projeção materializada `daily_balance` por `merchant_id` multi-tenant e data para atender às consultas de consolidado, com cache-aside em Redis de TTL curto e jitter previsto na Arquitetura Alvo (não implementado no MVP) para absorver picos de leitura e evitar expiração sincronizada. A troca é conviver com consistência eventual entre o lançamento e o saldo projetado, além de arcar com a complexidade de manter projeção e cache coerentes, frente ao ganho de desempenho e isolamento das leituras sobre a escrita.

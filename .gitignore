@@ -1,0 +1,24 @@
+# Dependências
+node_modules/
+
+# Build e cobertura
+dist/
+coverage/
+*.tsbuildinfo
+
+# Ambiente local
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editores e sistema operacional
+.DS_Store
+.vscode/
+.idea/
+
+# Temporários
+/tmp/

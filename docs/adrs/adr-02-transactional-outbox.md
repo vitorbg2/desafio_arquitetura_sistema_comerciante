@@ -1,0 +1,3 @@
+# ADR-02 - Transactional Outbox Pattern com Polling Worker
+
+Decidimos persistir cada evento de lançamento em uma tabela de outbox na mesma transação ACID do lançamento, com um worker fazendo polling a cada 2 segundos, apoiado por índice parcial nos eventos pendentes e `FOR UPDATE SKIP LOCKED` para permitir múltiplos workers sem contenção. A troca é aceitar latência de consolidação de até alguns segundos e uma carga periódica de polling no banco, em vez da complexidade operacional de CDC/Debezium ou de `LISTEN/NOTIFY`; essas duas alternativas ficam documentadas como evolução para cenários de maior volume ou necessidade de menor latência, priorizando no momento a simplicidade e a garantia de atomicidade.

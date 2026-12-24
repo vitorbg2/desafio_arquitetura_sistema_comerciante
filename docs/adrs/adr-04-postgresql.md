@@ -1,0 +1,3 @@
+# ADR-04 - PostgreSQL nos dois domínios
+
+Decidimos usar PostgreSQL nos dois domínios em vez de MongoDB, com lançamentos imutáveis em modelo append-only e valores monetários armazenados como `BIGINT` em centavos. A troca é perder a flexibilidade de esquema e a facilidade de escala horizontal de escrita de um banco NoSQL, ganhando garantias ACID necessárias para a atomicidade entre lançamento e outbox, somas exatas sem erro de arredondamento e um modelo relacional mais simples de auditar; o append-only também aumenta o volume de dados e exige correções por estorno em vez de alteração, o que consideramos aceitável para o domínio financeiro.

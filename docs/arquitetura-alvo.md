@@ -62,15 +62,18 @@ C4Context
     title Controle de Fluxo de Caixa - Contexto
 
     Person(comerciante, "Comerciante", "Opera o fluxo de caixa")
-    System_Ext(erp, "ERP / PDV", "Integrações do comerciante")
-    System_Ext(idp, "Provedor OIDC", "Emissão de tokens")
     System(sistema, "Controle de Fluxo de Caixa", "Lançamentos e consolidado")
+    System_Ext(idp, "Provedor OIDC", "Emissão de tokens")
+    System_Ext(erp, "ERP / PDV", "Integrações do comerciante")
 
     Rel(comerciante, sistema, "Registra e consulta", "HTTPS/JSON + JWT")
     Rel(erp, sistema, "Integra", "HTTPS/JSON + JWT")
     Rel(sistema, idp, "Valida JWKS", "HTTPS")
 
-    UpdateRelStyle(sistema, idp, $offsetY="-25", $offsetX="-35")
+    UpdateRelStyle(comerciante, sistema, $offsetY="-30", $offsetX="-10")
+    UpdateRelStyle(erp, sistema, $offsetY="10", $offsetX="40")
+    UpdateRelStyle(sistema, idp, $offsetY="-25", $offsetX="-20")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 No MVP local não há API Gateway: o cliente chama diretamente os serviços com um JWT fictício. Gateway, autenticação real e rate limiting fazem parte da arquitetura alvo.
@@ -80,36 +83,28 @@ No MVP local não há API Gateway: o cliente chama diretamente os serviços com 
 ```mermaid
 C4Container
     accTitle: Controle de Fluxo de Caixa - Containers
-    accDescr: Serviços de lançamentos e consolidado, PostgreSQL, RabbitMQ, Redis e API Gateway
+    accDescr: Serviços de lançamentos e consolidado, PostgreSQL, RabbitMQ e Redis
 
     title Controle de Fluxo de Caixa - Containers
 
-    Person(cliente, "Comerciante / ERP", "Cliente da API")
-    System_Ext(gateway, "API Gateway", "TLS, WAF, OIDC")
-
     Container_Boundary(sistema, "Controle de Fluxo de Caixa") {
         Container(api_lancamentos, "Serviço de Lançamentos", "Node.js / Fastify", "API e worker do outbox")
-        Container(api_consolidado, "Serviço de Consolidado", "Node.js / Fastify", "API e consumidor RabbitMQ")
         ContainerDb(postgres, "PostgreSQL", "PostgreSQL 17", "Schemas gravados e projeção")
         ContainerQueue(rabbit, "RabbitMQ", "AMQP", "Mensageria e DLQ")
+        Container(api_consolidado, "Serviço de Consolidado", "Node.js / Fastify", "API e consumidor RabbitMQ")
         ContainerDb(redis, "Redis", "Cache", "Cache-aside (alvo)")
     }
 
-    Rel(cliente, gateway, "Acessa", "HTTPS/JSON")
-    Rel(gateway, api_lancamentos, "Lançamentos", "HTTPS/mTLS")
-    Rel(gateway, api_consolidado, "Saldos", "HTTPS/mTLS")
     Rel(api_lancamentos, postgres, "Lê e grava", "SQL/TLS")
     Rel(api_lancamentos, rabbit, "Publica", "AMQP/TLS")
     Rel(rabbit, api_consolidado, "Consome", "AMQP/TLS")
     Rel(api_consolidado, postgres, "Projeta", "SQL/TLS")
     Rel(api_consolidado, redis, "Cache", "RESP/TLS")
 
-    UpdateRelStyle(api_lancamentos, rabbit, $offsetX="-15", $offsetY="35")
-    UpdateRelStyle(api_consolidado, postgres, $offsetX="45", $offsetY="-15")
-    UpdateRelStyle(api_consolidado, redis, $offsetX="-25", $offsetY="-10")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
-No MVP local, `lancamentos` e `consolidado` são schemas do mesmo PostgreSQL, com usuários e permissões isoladas. Em produção, a arquitetura alvo usa instâncias separadas por domínio, com backups, réplicas e failover independentes.
+Diagrama focado nos containers internos; cliente/ERP e API Gateway estão representados no contexto. No MVP local, `lancamentos` e `consolidado` são schemas do mesmo PostgreSQL, com usuários e permissões isoladas. Em produção, a arquitetura alvo usa instâncias separadas por domínio, com backups, réplicas e failover independentes.
 
 ### 3.3 Componentes internos
 

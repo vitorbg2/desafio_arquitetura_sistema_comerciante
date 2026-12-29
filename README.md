@@ -7,17 +7,9 @@ Solução MVP para controle de fluxo de caixa diário de comerciantes, composta 
 
 A solução foi desenhada para que o serviço de lançamentos continue disponível mesmo se o consolidado ou o RabbitMQ caírem. Os lançamentos confirmados não são perdidos: ficam no outbox e são publicados quando o broker voltar.
 
-## Arquitetura em resumo
+Os diagramas C4 da arquitetura alvo (Contexto, Containers e Componentes) estão em [docs/arquitetura-alvo.md](./docs/arquitetura-alvo.md#diagramas-c4).
 
-```mermaid
-flowchart LR
-    Cliente[Cliente] -->|POST/GET /api/v1/lancamentos| Lanc[Serviço de Lançamentos]
-    Lanc -->|transação ACID| DB_L[(PostgreSQL<br/>schema lancamentos)]
-    Lanc -->|outbox worker a cada 2s| Rabbit[(RabbitMQ)]
-    Rabbit -->|lancamento.criado.v1| Cons[Serviço de Consolidado]
-    Cons -->|projeção idempotente| DB_C[(PostgreSQL<br/>schema consolidado)]
-    Cliente -->|GET /api/v1/saldos-diarios/:data| Cons
-```
+## Arquitetura em resumo
 
 - **Comunicação síncrona**: REST/JSON com Fastify e validação Zod.
 - **Comunicação assíncrona**: RabbitMQ (ADR-01) com Transactional Outbox + polling (ADR-02), publisher confirms, entrega at-least-once, retry com TTL de 10s e DLQ.
@@ -121,7 +113,7 @@ Os valores padrão de configuração já apontam para `localhost:5432` e `localh
 
 Todos os endpoints de negócio exigem `Authorization: Bearer <token>` com um JWT no formato `header.payload.assinatura`. O MVP **não valida assinatura, algoritmo, emissor ou expiração**: apenas decodifica o payload base64url e extrai o claim `id_comerciante` (UUID). Essa identidade é usada em todas as operações e nunca é aceita em body, query ou path. Token ausente ou inválido retorna `401 NAO_AUTENTICADO`.
 
-Esse mecanismo existe somente para demonstrar autenticação obrigatória e derivação de identidade. A validação real com OIDC/JWKS está descrita em [docs/arquitetura-alvo.md](./docs/arquitetura-alvo.md#8-segurança-e-critérios-de-integração).
+Esse mecanismo existe somente para demonstrar autenticação obrigatória e derivação de identidade. A autenticação via Keycloak com OAuth 2 na arquitetura alvo está descrita em [docs/arquitetura-alvo.md](./docs/arquitetura-alvo.md#8-segurança-e-critérios-de-integração).
 
 Gerar um token fictício para usar no botão **Authorize** do Swagger UI:
 
@@ -285,13 +277,14 @@ O `docker-compose.yml` injeta os valores corretos de cada serviço no ambiente c
 - **Sem ORM**: SQL explícito e transações controladas, mais adequado a um domínio financeiro.
 - **Dois schemas no mesmo PostgreSQL local**: simples de operar e com isolamento lógico por usuário/permissão; produção deve separar instâncias.
 - **JWT fictício sem validação criptográfica**: proposital no MVP; critérios reais de segurança estão na arquitetura alvo.
-- **Fora do MVP**: cache Redis com TTL e jitter, OpenTelemetry/Prometheus/Grafana, validação real OIDC/JWKS, API Gateway, mTLS, estorno, replay automático de DLQ e banco dedicado por serviço em produção.
+- **Fora do MVP**: cache Redis com TTL e jitter, OpenTelemetry/Prometheus/Grafana, autenticação Keycloak com OAuth 2, API Gateway, mTLS, estorno, replay automático de DLQ e banco dedicado por serviço em produção.
 - **Evoluções futuras possíveis** em [docs/evolucoes-futuras.md](./docs/evolucoes-futuras.md).
 
 ## Documentação
 
 - [desafio.md](./desafio.md): enunciado do desafio.
+- [docs/modelo-dominio.md](./docs/modelo-dominio.md): contextos delimitados, linguagem ubíqua e BIAN como referência.
 - [docs/requisitos.md](./docs/requisitos.md): capacidades, domínios, requisitos funcionais e não funcionais.
-- [docs/arquitetura-alvo.md](./docs/arquitetura-alvo.md): MVP entregue, arquitetura alvo de produção, C4 em Mermaid, fluxos, dados, segurança e limitações.
+- [docs/arquitetura-alvo.md](./docs/arquitetura-alvo.md): diagramas C4 (Contexto, Containers e Componentes), MVP entregue, arquitetura alvo de produção, fluxos, dados, segurança e limitações.
 - [docs/evolucoes-futuras.md](./docs/evolucoes-futuras.md): evoluções futuras possíveis e condicionadas a evidência.
 - [docs/adrs](./docs/adrs): decisões arquiteturais registradas.

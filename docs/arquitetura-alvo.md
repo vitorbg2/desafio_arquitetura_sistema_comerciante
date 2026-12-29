@@ -1,6 +1,38 @@
 # Arquitetura Alvo - Controle de Fluxo de Caixa
 
-Documento complementar aos [requisitos](./requisitos.md), aos [ADRs](./adrs/) e ao [README](../README.md). Cobre o MVP entregue e a arquitetura alvo de produção. Evoluções futuras possíveis em [evolucoes-futuras.md](./evolucoes-futuras.md).
+Documento complementar aos [requisitos](./requisitos.md), ao [modelo de domínio](./modelo-dominio.md), aos [ADRs](./adrs/) e ao [README](../README.md). Cobre o MVP entregue e a arquitetura alvo de produção. Evoluções futuras possíveis em [evolucoes-futuras.md](./evolucoes-futuras.md).
+
+## Diagramas C4
+
+Os diagramas C4 representam a arquitetura alvo: o **Nível 1 - Contexto** mostra atores e sistemas externos, o **Nível 2 - Containers** detalha os containers internos, a infraestrutura e as integrações, e o **Nível 3 - Componentes** detalha os componentes internos dos serviços. As fontes editáveis estão em [c4-controle-fluxo-caixa.drawio](./diagramas/c4-controle-fluxo-caixa.drawio), com uma página por diagrama.
+
+### C4 Nível 1 - Contexto
+
+![C4 Nível 1 - Contexto do Controle de Fluxo de Caixa](./diagramas/c4-nivel-1-contexto.svg "Comerciante autentica-se no provedor de identidade e acessa o Controle de Fluxo de Caixa")
+
+Fonte editável: [c4-controle-fluxo-caixa.drawio](./diagramas/c4-controle-fluxo-caixa.drawio), página `L1 - Contexto`.
+
+### C4 Nível 2 - Containers
+
+![C4 Nível 2 - Containers do Controle de Fluxo de Caixa](./diagramas/c4-nivel-2-containers.svg "API Gateway, Serviço de Lançamentos, Serviço de Consolidado, bancos PostgreSQL dedicados, RabbitMQ, Redis e Keycloak")
+
+Fonte editável: [c4-controle-fluxo-caixa.drawio](./diagramas/c4-controle-fluxo-caixa.drawio), página `L2 - Container`.
+
+### C4 Nível 3 - Componentes
+
+Os diagramas de componentes abrem os containers de cada serviço, mantendo os demais elementos apenas como referência externa.
+
+#### Serviço de Lançamentos
+
+![C4 Nível 3 - Componentes do Serviço de Lançamentos](./diagramas/c4-nivel-3-componentes-lancamentos.svg "Rotas HTTP, casos de uso de registro e consulta, repositório, worker do outbox e publicador de eventos do Serviço de Lançamentos")
+
+Fonte editável: [c4-controle-fluxo-caixa.drawio](./diagramas/c4-controle-fluxo-caixa.drawio), página `L3 - Componentes - Lancamentos`.
+
+#### Serviço de Consolidado
+
+![C4 Nível 3 - Componentes do Serviço de Consolidado](./diagramas/c4-nivel-3-componentes-consolidado.svg "Rotas HTTP, consulta de saldo, consumidor de eventos, processamento de eventos e repositório de saldos do Serviço de Consolidado")
+
+Fonte editável: [c4-controle-fluxo-caixa.drawio](./diagramas/c4-controle-fluxo-caixa.drawio), página `L3 - Componentes - Consolidado`.
 
 ## Escopo deste documento
 
@@ -50,63 +82,7 @@ Decisões estruturais:
 
 Linguagem ubíqua do domínio: lançamento, comerciante, crédito, débito, valor em centavos, data de lançamento, data de competência, saldo diário, consolidado.
 
-## 3. Arquitetura alvo
-
-### 3.1 Contexto
-
-```mermaid
-C4Context
-    accTitle: Controle de Fluxo de Caixa - Contexto
-    accDescr: Comerciante e ERP acessam o controle de fluxo de caixa e o provedor OIDC valida tokens
-
-    title Controle de Fluxo de Caixa - Contexto
-
-    Person(comerciante, "Comerciante", "Opera o fluxo de caixa")
-    System(sistema, "Controle de Fluxo de Caixa", "Lançamentos e consolidado")
-    System_Ext(idp, "Provedor OIDC", "Emissão de tokens")
-    System_Ext(erp, "ERP / PDV", "Integrações do comerciante")
-
-    Rel(comerciante, sistema, "Registra e consulta", "HTTPS/JSON + JWT")
-    Rel(erp, sistema, "Integra", "HTTPS/JSON + JWT")
-    Rel(sistema, idp, "Valida JWKS", "HTTPS")
-
-    UpdateRelStyle(comerciante, sistema, $offsetY="-30", $offsetX="-10")
-    UpdateRelStyle(erp, sistema, $offsetY="10", $offsetX="40")
-    UpdateRelStyle(sistema, idp, $offsetY="-25", $offsetX="-20")
-    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
-```
-
-No MVP local não há API Gateway: o cliente chama diretamente os serviços com um JWT fictício. Gateway, autenticação real e rate limiting fazem parte da arquitetura alvo.
-
-### 3.2 Containers
-
-```mermaid
-C4Container
-    accTitle: Controle de Fluxo de Caixa - Containers
-    accDescr: Serviços de lançamentos e consolidado, PostgreSQL, RabbitMQ e Redis
-
-    title Controle de Fluxo de Caixa - Containers
-
-    Container_Boundary(sistema, "Controle de Fluxo de Caixa") {
-        Container(api_lancamentos, "Serviço de Lançamentos", "Node.js / Fastify", "API e worker do outbox")
-        ContainerDb(postgres, "PostgreSQL", "PostgreSQL 17", "Schemas gravados e projeção")
-        ContainerQueue(rabbit, "RabbitMQ", "AMQP", "Mensageria e DLQ")
-        Container(api_consolidado, "Serviço de Consolidado", "Node.js / Fastify", "API e consumidor RabbitMQ")
-        ContainerDb(redis, "Redis", "Cache", "Cache-aside (alvo)")
-    }
-
-    Rel(api_lancamentos, postgres, "Lê e grava", "SQL/TLS")
-    Rel(api_lancamentos, rabbit, "Publica", "AMQP/TLS")
-    Rel(rabbit, api_consolidado, "Consome", "AMQP/TLS")
-    Rel(api_consolidado, postgres, "Projeta", "SQL/TLS")
-    Rel(api_consolidado, redis, "Cache", "RESP/TLS")
-
-    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
-```
-
-Diagrama focado nos containers internos; cliente/ERP e API Gateway estão representados no contexto. No MVP local, `lancamentos` e `consolidado` são schemas do mesmo PostgreSQL, com usuários e permissões isoladas. Em produção, a arquitetura alvo usa instâncias separadas por domínio, com backups, réplicas e failover independentes.
-
-### 3.3 Componentes internos
+## 3. Componentes internos
 
 Cada serviço é organizado em camadas sem framework de injeção de dependência:
 
@@ -120,7 +96,7 @@ No MVP, API e worker/consumidor rodam no mesmo processo de cada serviço.
 ## 4. Comunicação e integração
 
 - **HTTP/REST/JSON** com Fastify e Zod. Lançamentos: `POST/GET /api/v1/lancamentos`. Consolidado: `GET /api/v1/saldos-diarios/:data`. Operacionais: `/health` e `/ready`.
-- **Autenticação**: `Authorization: Bearer <jwt>`. No MVP o payload é decodificado sem validação criptográfica e `id_comerciante` é a única fonte de identidade; na alvo há OIDC/JWKS.
+- **Autenticação**: `Authorization: Bearer <token>`. No MVP o payload é decodificado sem validação criptográfica e `id_comerciante` é a única fonte de identidade; na arquitetura alvo a autenticação é feita pelo Keycloak via OAuth 2.
 - **Erros**: envelope `{ erro: { codigo, mensagem, detalhes?, id_correlacao } }`.
 - **Rastreabilidade**: `X-Correlation-Id` validado (1 a 128 caracteres ASCII), propagado por HTTP, logs e evento; inválido retorna 400.
 - **RabbitMQ**: exchange `lancamentos.eventos` (topic, durável), routing key `lancamento.criado.v1`, fila `consolidado.lancamentos`, retry com TTL de 10s e DLQ. Até 6 tentativas (1 inicial + 5 retries).
@@ -149,8 +125,8 @@ sequenceDiagram
     participant W as Worker Outbox
     participant MQ as RabbitMQ
 
-    C->>L: POST /api/v1/lancamentos + JWT + Idempotency-Key
-    L->>L: valida JWT e payload (sem data/hora)
+    C->>L: POST /api/v1/lancamentos + token + Idempotency-Key
+    L->>L: valida token e payload (sem data/hora)
     L->>DB: BEGIN
     L->>DB: INSERT lancamento com data_lancamento = now()
     alt primeiro envio
@@ -212,8 +188,8 @@ sequenceDiagram
     participant DB as PostgreSQL (consolidado)
     participant R as Redis (alvo)
 
-    C->>A: GET /api/v1/saldos-diarios/:data + JWT
-    A->>A: valida JWT e data UTC
+    C->>A: GET /api/v1/saldos-diarios/:data + token
+    A->>A: valida token e data UTC
     A->>R: GET saldo:{id_comerciante}:{data}
     alt cache hit
         R-->>A: saldo
@@ -244,14 +220,14 @@ No MVP a consulta vai direto ao PostgreSQL; o cache-aside Redis é parte da arqu
 
 ## 8. Segurança e critérios de integração
 
-- **Identidade**: OAuth2/OIDC com JWT assimétrico validado via JWKS (`iss`, `aud`, `exp`, `nbf`), `id_comerciante` apenas do token validado, escopos e autorização por comerciante; JWT fictício no MVP é explicitamente inseguro fora do ambiente local.
+- **Identidade**: na arquitetura alvo, autenticação e autorização pelo Keycloak via OAuth 2, mantendo `id_comerciante` como identidade do comerciante; no MVP, o JWT fictício sem validação criptográfica é usado apenas para simular essa identidade e é inseguro fora do ambiente local.
 - **Borda e transporte**: HTTPS/TLS obrigatório, API Gateway com WAF e rate limiting, mTLS entre serviços, AMQPS, gestão de segredos em vault, containers non-root e imagens fixadas.
 - **Dados e banco**: criptografia em trânsito e em repouso, usuários de banco com menor privilégio por schema/serviço, logs sem payload ou dados pessoais, retenção conforme LGPD.
 - **Integração**: contratos versionados (`/api/v1`, `.v1`), `Idempotency-Key` em escrita, tratamento de 409/429/5xx, timeouts, retry com backoff apenas em operações idempotentes e correlação via `X-Correlation-Id`.
 
 ## 9. Limitações do MVP
 
-- JWT fictício sem validação de assinatura; substituir por OIDC/JWKS antes de produção.
+- JWT fictício sem validação de assinatura; substituir pela autenticação do Keycloak via OAuth 2 antes de produção.
 - Sem cache Redis, OpenTelemetry/Grafana, HA multi-AZ e API Gateway.
 - Um PostgreSQL local com dois schemas e usuários separados; produção deve usar instâncias dedicadas.
 - Paginação por offset; filtro por período e cursor/keyset estão em evoluções futuras.

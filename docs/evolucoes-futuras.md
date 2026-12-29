@@ -2,7 +2,7 @@
 
 Itens fora do MVP entregue e fora da arquitetura alvo de produção descrita em [arquitetura-alvo.md](./arquitetura-alvo.md). São opcionais ou condicionados a evidência de carga, requisito de negócio ou decisão futura.
 
-Itens necessários para a solução em produção, como OIDC/JWKS, API Gateway, TLS/mTLS, segredos, PostgreSQL Multi-AZ com standby síncrono e PITR, RabbitMQ com quorum queues, observabilidade e operação de DLQ, permanecem na arquitetura alvo.
+Itens necessários para a solução em produção, como autenticação via Keycloak com OAuth 2, API Gateway, TLS/mTLS, segredos, PostgreSQL Multi-AZ com standby síncrono e PITR, RabbitMQ com quorum queues, observabilidade e operação de DLQ, permanecem na arquitetura alvo.
 
 ## 1. Reconexão com backoff exponencial
 
